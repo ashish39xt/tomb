@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tomb Runner Offline</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="data:,">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body, #container {
+    width: 100vw !important;
+    height: 100vh !important;
+    background: #000;
+    overflow: hidden;
+    position: fixed;
+    top: 0; left: 0;
+  }
+  canvas {
+    width: 100vw !important;
+    height: 100vh !important;
+    display: block;
+    position: fixed;
+    top: 0; left: 0;
+  }
+</style>
+<script>
+window.SpilData = {
+  logoData: { image: false, action: null },
+  moreGamesData: { action: null },
+  onLoad: function(cb) { if (typeof cb === 'function') cb(this); },
+  moreGames: function() {},
+  api: {
+    GameBreak: { request: function(pauseCb, resumeCb) { if (resumeCb) resumeCb(); } },
+    Branding: {
+      getSplashScreen: function() { return { show: false, action: null }; },
+      getLogo: function() { return { image: false, action: null }; }
+    }
+  }
+};
+
+// Custom KaiOS Key Mapping: 7=Left, 9=Right, 5=Up, 0=Down, Enter/OK=Click Play
+(function() {
+  function fireKey(keyName, code) {
+    ['keydown', 'keyup'].forEach(function(type) {
+      try {
+        var ev = new KeyboardEvent(type, {
+          key: keyName,
+          code: keyName,
+          keyCode: code,
+          which: code,
+          bubbles: true,
+          cancelable: true
+        });
+        document.dispatchEvent(ev);
+        window.dispatchEvent(ev);
+      } catch (e) {}
+    });
+  }
+
+  function fireSwipe(dx, dy) {
+    var canvas = document.querySelector('canvas') || document.body;
+    var cx = Math.floor(window.innerWidth / 2);
+    var cy = Math.floor(window.innerHeight / 2);
+    try {
+      // Mouse drag fallback (Three.js/GEMIOLI desktop swipe detection ke liye)
+      canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: cx, clientY: cy, bubbles: true }));
+      canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: cx + dx, clientY: cy + dy, bubbles: true }));
+      canvas.dispatchEvent(new MouseEvent('mouseup', { clientX: cx + dx, clientY: cy + dy, bubbles: true }));
+    } catch (e) {}
+    try {
+      // Touch swipe fallback (mobile detection ke liye)
+      var t1 = new Touch({ identifier: 1, target: canvas, clientX: cx, clientY: cy });
+      var t2 = new Touch({ identifier: 1, target: canvas, clientX: cx + dx, clientY: cy + dy });
+      canvas.dispatchEvent(new TouchEvent('touchstart', { touches: [t1], targetTouches: [t1], changedTouches: [t1], bubbles: true }));
+      canvas.dispatchEvent(new TouchEvent('touchmove', { touches: [t2], targetTouches: [t2], changedTouches: [t2], bubbles: true }));
+      canvas.dispatchEvent(new TouchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [t2], bubbles: true }));
+    } catch (e) {}
+  }
+
+  function clickCenterPlay() {
+    var canvas = document.querySelector('canvas');
+    if (!canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    // Play button menu mein center-bottom (around 50% X, 60%-72% Y) par hota hai
+    var points = [
+      { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.62 },
+      { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.72 },
+      { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.50 }
+    ];
+    points.forEach(function(pt) {
+      try {
+        canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: pt.x, clientY: pt.y, bubbles: true }));
+        canvas.dispatchEvent(new MouseEvent('mouseup', { clientX: pt.x, clientY: pt.y, bubbles: true }));
+        canvas.dispatchEvent(new MouseEvent('click', { clientX: pt.x, clientY: pt.y, bubbles: true }));
+      } catch (e) {}
+      try {
+        var t = new Touch({ identifier: 2, target: canvas, clientX: pt.x, clientY: pt.y });
+        canvas.dispatchEvent(new TouchEvent('touchstart', { touches: [t], targetTouches: [t], changedTouches: [t], bubbles: true }));
+        canvas.dispatchEvent(new TouchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [t], bubbles: true }));
+      } catch (e) {}
+    });
+  }
+
+  window.addEventListener('keydown', function(e) {
+    // Apne synthetic events ko loop hone se rokne ke liye e.isTrusted check karein
+    if (!e.isTrusted) return;
+
+    var k = e.key || '';
+    var c = e.keyCode || e.which || 0;
+
+    if (k === '7' || c === 55 || c === 103 || k === 'ArrowLeft' || c === 37) {
+      e.preventDefault();
+      fireKey('ArrowLeft', 37);
+      fireSwipe(-80, 0);
+    } else if (k === '9' || c === 57 || c === 105 || k === 'ArrowRight' || c === 39) {
+      e.preventDefault();
+      fireKey('ArrowRight', 39);
+      fireSwipe(80, 0);
+    } else if (k === '5' || c === 53 || c === 101 || k === 'ArrowUp' || c === 38) {
+      e.preventDefault();
+      fireKey('ArrowUp', 38);
+      fireSwipe(0, -80);
+    } else if (k === '0' || c === 48 || c === 96 || k === 'ArrowDown' || c === 40) {
+      e.preventDefault();
+      fireKey('ArrowDown', 40);
+      fireSwipe(0, 80);
+    } else if (k === 'Enter' || c === 13 || k === ' ' || c === 32) {
+      e.preventDefault();
+      clickCenterPlay();
+    }
+  }, true);
+})();
+</script>
+</head>
+<body>
+<div id="container"></div>
+<script src="./game.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js').catch(function(){});
+  });
+}
+</script>
+</body>
+</html>
